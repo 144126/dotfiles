@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Drive the silent headless 1440fl Chrome on 9223. Starts it if needed.
-# handoff|demo|exec go to abx; show|hide relaunch the same profile visible/headless, carrying session state.
+# handoff|demo|exec go to abx's flows.ts; show|hide relaunch the same profile visible/headless, carrying session state.
 set -euo pipefail
 export TMPDIR="${TMPDIR:-$HOME/.cache/abtmp}"
 mkdir -p "$TMPDIR" /tmp/ab-1440fl
@@ -18,7 +18,7 @@ launch() {
 }
 case "${1:-}" in
   handoff|demo|exec)
-    ABX_AB="$0" ABX_SHOW="$0 show" ABX_HIDE="$0 hide" exec abx --session ab1440fl "$@" ;;
+    ABX_AB="$0" ABX_SHOW="$0 show" ABX_HIDE="$0 hide" exec ~/i/abx/flows.ts --session ab1440fl "$@" ;;
   show|hide)
     # New headless reports plain "Chrome/x" in /json/version, so read the launch flags.
     headless=$(pgrep -af "user-data-dir=$dir" | grep -v -- --type= | grep -c -- --headless || true)
