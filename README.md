@@ -96,11 +96,7 @@ agents, backups, or search tools. A read is a signal to investigate; the monitor
 cannot identify the reader or guarantee detection of every access method.
 To test, pass a separate temporary file path and a separate `XDG_RUNTIME_DIR`.
 
-## Pi voice
+## Voice keys
 
-- `Super+Ctrl+z` starts recording, press again to send: text goes into one fixed pi session (DeepSeek V4 flash) in a `pi-voice` tmux window, the reply is spoken.
-- Speech-to-text is `bin/voice-text` (local Fluid Speech Pro int8 via `voice/stt.py`, model in `~/models/fluid-speech-pro`), also used by `Mod+Ctrl+E` dictation, so both always match.
-- `Super+z` mutes or unmutes the voice. When pi voice is off, `Super+z` mutes Gemini Live instead.
-- Code: `bin/pi-voice`, `bin/voice-text`, `bin/mod-z`, `bin/cwin`.
-- State: `~/.local/state/pi-voice`.
-
+- `Super+z` mutes or unmutes a live Claude call, else Gemini Live.
+- Speech-to-text is `bin/voice-text` (local Fluid Speech Pro int8 via `voice/stt.py`, model in `~/models/fluid-speech-pro`), used by `Mod+Ctrl+E` dictation.

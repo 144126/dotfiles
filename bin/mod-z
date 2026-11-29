@@ -1,3 +1,3 @@
 #!/bin/bash
-# Super+z: mute/unmute the live voice: Claude call, else pi voice (only while in use), else Gemini Live.
-~/.local/bin/claude-voice mute || ~/.local/bin/pi-voice mute || /usr/bin/node /home/i/gemini_daemon/client.mjs mute
+# Super+z: mute/unmute the live voice: Claude call, else Gemini Live.
+~/.local/bin/claude-voice mute || /usr/bin/node /home/i/gemini_daemon/client.mjs mute
