@@ -12,21 +12,25 @@ from pathlib import Path
 run = Path(os.environ['XDG_RUNTIME_DIR'])
 lock = open(run / 'voice-stream.lock', 'a+')
 state = run / 'voice-stream.state'
+# status never takes the lock: waybar runs one per output, and they would see each other as the app
+if sys.argv[1:] == ['status']:
+    try:
+        lock.seek(0)
+        os.kill(int(lock.read()), 0)
+        text = state.read_text()
+    except (OSError, ValueError):
+        text = ''
+    raise SystemExit(print(json.dumps({'text': text})))
 try:
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
 except BlockingIOError:
-    # already running: status reports it, anything else stops it
-    if sys.argv[1:] == ['status']:
-        print(json.dumps({'text': state.read_text() if state.exists() else '● voice'}))
-    else:
-        lock.seek(0)
-        try:
-            os.kill(int(lock.read()), signal.SIGUSR1)
-        except (ValueError, ProcessLookupError):
-            pass
+    # already running: stop it
+    lock.seek(0)
+    try:
+        os.kill(int(lock.read()), signal.SIGUSR1)
+    except (ValueError, ProcessLookupError):
+        pass
     raise SystemExit
-if sys.argv[1:] == ['status']:
-    raise SystemExit(print('{"text":""}'))
 lock.seek(0)
 lock.truncate()
 lock.write(str(os.getpid()))
