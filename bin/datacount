@@ -13,6 +13,9 @@ STATEFILE="$DATA_DIR/wifi"
 LOGFILE="$DATA_DIR/sessions.log"
 
 mkdir -p "$DATA_DIR"
+# each output's bar runs this: unlocked, they read half-written state and recount
+exec 9>"$DATA_DIR/lock"
+flock 9
 
 read_counters() {
     rx=$(cat "$RX_FILE" 2>/dev/null || echo 0)

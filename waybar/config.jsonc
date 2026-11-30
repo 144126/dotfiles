@@ -4,11 +4,9 @@
     "height": 24,
     "modules-left": ["sway/workspaces"],
     "modules-center": [],
-    "modules-right": ["custom/telegram", "custom/voice-stream", "custom/voice", "tray", "keyboard-state", "custom/hp-db", "custom/display", "custom/speed", "custom/data", "network", "cpu", "memory", "temperature", "disk", "battery", "custom/claude-voice", "custom/gemini", "clock"],
-    "custom/telegram": {
-        "format": " tg ",
-        "tooltip-format": "Open Telegram",
-        "on-click": "~/Downloads/Telegram/Telegram"
+    "modules-right": ["custom/voice-stream", "custom/voice", "tray", "keyboard-state", "pulseaudio", "custom/display", "custom/speed", "custom/data", "network", "cpu", "memory", "temperature", "disk", "battery", "custom/claude-voice", "custom/gemini", "clock"],
+    "sway/workspaces": {
+        "disable-scroll": true
     },
     "tray": {
         "spacing": 6
@@ -57,36 +55,32 @@
         "format": "{temperatureC}°C",
         "interval": 5
     },
-    "custom/hp-db": {
-        "exec": "~/.config/waybar/hp-db.sh",
-        "return-type": "json",
-        "interval": 2,
-        "format": " {} ",
-        "hide-empty-text": true
+    "pulseaudio": {
+        "format": "{icon}",
+        "format-muted": "{icon} mute",
+        "format-icons": {"headphone": "hp", "default": "spk"},
+        "tooltip-format": "{desc}",
+        "on-click": "pavucontrol"
     },
     "custom/display": {
         "exec": "~/.config/waybar/display-mode.sh",
         "exec-if": "swaymsg -t get_outputs -r | jq -e '.[] | select(.name == \"HDMI-A-1\" and .active == true)' >/dev/null 2>&1",
         "return-type": "json",
         "interval": 5,
-        "format": " {} ",
+        "format": "{}",
         "signal": 2
     },
     "custom/speed": {
         "exec": "~/.config/waybar/speed.sh",
         "interval": 2,
-        "format": " {} "
-    },
-    "custom/battery-notify": {
-        "exec": "~/.local/bin/battery-notify.sh",
-        "interval": 60,
-        "hide-empty-text": true
+        "format": "{}"
     },
     "custom/voice-stream": {
         "exec": "~/.local/bin/voice-stream status",
+        "exec-if": "test -e $XDG_RUNTIME_DIR/voice-stream.state",
         "return-type": "json",
         "interval": 1,
-        "format": " {} ",
+        "format": "{}",
         "hide-empty-text": true,
         "on-click": "~/.local/bin/voice-stream"
     },
@@ -95,7 +89,7 @@
         "return-type": "json",
         "interval": 1,
         "signal": 4,
-        "format": " {} ",
+        "format": "{}",
         "hide-empty-text": true,
         "on-click": "~/.local/bin/sway-voice-global.sh",
         "on-click-right": "~/.local/bin/sway-voice-global.sh cancel"
@@ -103,21 +97,22 @@
     "custom/claude-voice": {
         "exec": "cat ~/.local/state/claude-voice/status.txt 2>/dev/null || true",
         "interval": 1,
-        "format": " {} ",
+        "format": "{}",
         "escape": false,
         "hide-empty-text": true
     },
     "custom/gemini": {
         "exec": "cat ~/.local/state/gemini-live-daemon/status.txt 2>/dev/null || true",
+        "exec-if": "test -S $XDG_RUNTIME_DIR/gemini-live.sock",
         "interval": 1,
-        "format": " {} ",
+        "format": "{}",
         "escape": false,
         "hide-empty-text": true
     },
     "custom/data": {
         "exec": "~/.local/bin/datacount 2>/dev/null || echo 0",
         "interval": 5,
-        "format": " d:{}KB ",
+        "format": "d:{}KB",
         "on-click": "~/.local/bin/datacount reset 2>/dev/null; pkill -RTMIN+1 waybar 2>/dev/null",
         "signal": 1
     }

@@ -4,7 +4,8 @@
 # Stores state per interface in /tmp/netspeed-<iface>
 
 IFACE="${1}"
-STATEFILE="/tmp/netspeed-${IFACE}"
+# one sample per bar: a shared one gets overwritten by the other output's bar
+STATEFILE="/tmp/netspeed-${IFACE}-${WAYBAR_OUTPUT_NAME}"
 
 RX_FILE="/sys/class/net/${IFACE}/statistics/rx_bytes"
 TX_FILE="/sys/class/net/${IFACE}/statistics/tx_bytes"
