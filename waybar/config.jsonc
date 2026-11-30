@@ -4,7 +4,7 @@
     "height": 24,
     "modules-left": ["sway/workspaces"],
     "modules-center": [],
-    "modules-right": ["custom/voice-stream", "custom/voice", "tray", "keyboard-state", "pulseaudio", "custom/display", "custom/speed", "custom/data", "network", "cpu", "memory", "temperature", "disk", "battery", "custom/claude-voice", "custom/gemini", "clock"],
+    "modules-right": ["custom/voice-stream", "custom/voice", "tray", "keyboard-state", "pulseaudio", "custom/display", "custom/speed", /* "custom/data", */ "network", "cpu", "memory", "temperature", "disk", "battery", "custom/claude-voice", "custom/gemini", "clock"],
     "sway/workspaces": {
         "disable-scroll": true
     },
@@ -108,12 +108,12 @@
         "format": "{}",
         "escape": false,
         "hide-empty-text": true
-    },
-    "custom/data": {
-        "exec": "~/.local/bin/datacount 2>/dev/null || echo 0",
-        "interval": 5,
-        "format": "d:{}KB",
-        "on-click": "~/.local/bin/datacount reset 2>/dev/null; pkill -RTMIN+1 waybar 2>/dev/null",
-        "signal": 1
     }
+    // "custom/data": {
+    //     "exec": "~/.local/bin/datacount 2>/dev/null || echo 0",
+    //     "interval": 5,
+    //     "format": "d:{}KB",
+    //     "on-click": "~/.local/bin/datacount reset 2>/dev/null; pkill -RTMIN+1 waybar 2>/dev/null",
+    //     "signal": 1
+    // }
 }
