@@ -80,7 +80,7 @@ const sock = (msg) =>
 const speak = (text) => (fs.existsSync(`${D}/muted`) ? Promise.resolve(true) : sock(`qp\n${text}`));
 
 function send_to_pane(p, text) {
-  tmux("send-keys", "-t", p, "-l", text.replace(/\s*\n\s*/g, " "));
+  tmux("send-keys", "-t", p, "-l", "--", text.replace(/\s*\n\s*/g, " "));
   tmux("send-keys", "-t", p, "Enter");
 }
 
@@ -212,7 +212,7 @@ async function window() {
     }
     await sleep(500);
   }
-  return p;
+  return "";
 }
 
 function deliver(text) {
@@ -236,99 +236,76 @@ async function tail_speak() {
     process.exit();
   };
   if (!(await voice_daemon())) return done();
-  let file = transcript();
-  let off = file && fs.existsSync(file) ? fs.statSync(file).size : 0;
-  let rest = "",
-    last = Date.now();
+  let last = Date.now();
+  const tail = tailer((r) => {
+    if (r.type !== "message" || r.message?.role !== "assistant") return;
+    for (const b of r.message.content ?? []) if (b.type === "text" && b.text.trim()) speak(b.text);
+  });
   for (;;) {
     await sleep(400);
-    file = transcript();
-    if (!file) {
+    if (!transcript()) {
       if (Date.now() - last > 20000) return done();
       continue;
     }
-    let size = 0;
-    try {
-      size = fs.statSync(file).size;
-    } catch {
-      continue;
-    }
-    if (size < off) {
-      off = 0;
-      rest = "";
-    }
-    if (size <= off) {
-      if (Date.now() - last > 15 * 60 * 1000) return done();
-      continue;
-    }
-    const fd = fs.openSync(file, "r");
-    const buf = Buffer.alloc(size - off);
-    const n = fs.readSync(fd, buf, 0, buf.length, off);
-    fs.closeSync(fd);
-    off += n;
-    last = Date.now();
-    const lines = (rest + buf.subarray(0, n).toString()).split("\n");
-    rest = lines.pop();
-    for (const l of lines) {
-      let r;
-      try {
-        r = JSON.parse(l);
-      } catch {
-        continue;
-      }
-      if (r.type !== "message" || r.message?.role !== "assistant") continue;
-      for (const b of r.message.content ?? []) if (b.type === "text" && b.text.trim()) speak(b.text);
-    }
+    if (tail()) last = Date.now();
+    if (Date.now() - last > 15 * 60 * 1000) return done();
   }
 }
 
-// read whatever pi appended to the transcript since the last call
+// read whatever pi appended to the transcript since the last call; true when it read something
 function tailer(onMessage) {
   let file = transcript();
   let off = null;
-  let rest = "";
+  let rest = Buffer.alloc(0);
   return () => {
     file = transcript();
-    if (!file) return;
+    if (!file) return false;
     let size = 0;
     try {
       size = fs.statSync(file).size;
     } catch {
-      return;
+      return false;
     }
-    // first sight of the transcript: speak only what comes next, never the history
-    if (off === null) {
+    // first sight of the transcript, or a rewrite: speak only what comes next, never the history
+    if (off === null || size < off) {
       off = size;
-      return;
+      rest = Buffer.alloc(0);
+      return false;
     }
-    if (size < off) {
-      off = 0;
-      rest = "";
-    }
-    if (size <= off) return;
+    if (size <= off) return false;
     const fd = fs.openSync(file, "r");
     const buf = Buffer.alloc(size - off);
     const n = fs.readSync(fd, buf, 0, buf.length, off);
     fs.closeSync(fd);
     off += n;
-    const lines = (rest + buf.subarray(0, n).toString()).split("\n");
-    rest = lines.pop();
-    for (const l of lines) {
+    const data = Buffer.concat([rest, buf.subarray(0, n)]);
+    let at = 0,
+      i;
+    while ((i = data.indexOf(10, at)) !== -1) {
+      const line = data.subarray(at, i).toString();
+      at = i + 1;
       let r;
       try {
-        r = JSON.parse(l);
+        r = JSON.parse(line);
       } catch {
         continue;
       }
       onMessage(r);
     }
+    rest = data.subarray(at);
+    return true;
   };
 }
 
 // live call: the daemon hears turns and interruptions, this loop types them into pi and speaks the replies
 async function run_live() {
   if (pid("live.pid")) return;
-  fs.writeFileSync(`${D}/live.pid`, String(process.pid));
+  fs.rmSync(`${D}/live.pid`, { force: true });
+  try {
+    fs.writeFileSync(`${D}/live.pid`, String(process.pid), { flag: "wx" });
+  } catch {
+    return; // another press won the race
+  }
   fs.rmSync(`${D}/muted`, { force: true });
   let conn = null,
     timer = null,
@@ -348,6 +325,11 @@ async function run_live() {
     if (why) notify(why);
     process.exit();
   };
+  process.on("SIGTERM", () => done());
+  process.on("SIGUSR1", () => {
+    if (fs.existsSync(`${D}/muted`)) sock("stop\n");
+    bar();
+  });
   if (!(await voice_daemon())) return done("voice daemon did not start");
   const p = await window();
   if (!p) return done("could not open the pi-voice window");
@@ -370,11 +352,6 @@ async function run_live() {
     }
   });
   timer = setInterval(tail, 300);
-  process.on("SIGTERM", () => done());
-  process.on("SIGUSR1", () => {
-    if (fs.existsSync(`${D}/muted`)) sock("stop\n");
-    bar();
-  });
   conn = net.connect(SOCK, () => conn.write("listen\n"));
   let got = "";
   conn.on("data", (d) => {

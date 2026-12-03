@@ -66,7 +66,7 @@ def resume_audio():
 
 def backchannel(text):
     words = re.sub(r"[^a-z ]", " ", text.lower()).split()
-    return len(words) <= 3 and all(w in BACKCHANNEL for w in words)
+    return bool(words) and len(words) <= 3 and all(w in BACKCHANNEL for w in words)
 
 
 def playing():
@@ -319,8 +319,9 @@ def call(c, f, model="fluid"):
         while (job := jobs.get()) is not None:
             pcm, barge = job
             try:
-                text = decode(pcm)
-                if barge and backchannel(text):
+                text = " ".join(decode(pcm).split())
+                # nothing real to interrupt with: let the paused reply carry on
+                if barge and (not text or backchannel(text)):
                     resume_audio()
                     emit("drop")
                     continue
@@ -330,7 +331,7 @@ def call(c, f, model="fluid"):
             except Exception as e:
                 if barge:
                     resume_audio()
-                emit(f"error speech-to-text failed: {e}")
+                emit(f"error speech-to-text failed: {' '.join(str(e).split())}")
 
     threading.Thread(target=commands, daemon=True).start()
     threading.Thread(target=stt, daemon=True).start()
@@ -431,7 +432,7 @@ def dictate(c, f):
     pcm = p.stdout.read()
     p.wait()
     try:
-        text = transcribe(pcm) if keep[0] and len(pcm) > 16000 else ""
+        text = " ".join(transcribe(pcm).split()) if keep[0] and len(pcm) > 16000 else ""
         c.sendall(f"text {text}\n".encode() if text else b"drop\n")
     except Exception as e:
         try:
