@@ -400,6 +400,7 @@ def call(c, f, model="fluid"):
         hits.clear()
     if barge:
         resume_audio()
+    stop_audio()  # never leave a paused reply (or its pacat) owning the daemon after a call
     jobs.put(None)
     kill(p)
     p.wait()
