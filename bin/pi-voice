@@ -288,18 +288,37 @@ function apply_level(next) {
   notify(`thinking: ${next}`);
 }
 
+// "1" while the voice daemon is actually speaking
+const playing = () => {
+  try {
+    return execFileSync("socat", ["-", `UNIX-CONNECT:${SOCK}`], { input: "status\n", encoding: "utf8", timeout: 1000 }).trim() === "1";
+  } catch {
+    return !!pid("speak.pid");
+  }
+};
+
 function status_line() {
   const l = level();
-  const state = (() => {
-    try {
-      return fs.readFileSync(`${D}/status.txt`, "utf8").trim();
-    } catch {
-      return "";
-    }
-  })();
-  const cls = recording() ? "rec" : pid("speak.pid") ? "busy" : fs.existsSync(`${D}/muted`) ? "muted" : "idle";
-  const text = `${state || "pi"} ${l}`;
-  return JSON.stringify({ text, class: cls, tooltip: `thinking: ${l}\nclick: cycle · right-click: choose` });
+  const rec = recording();
+  const cls = rec ? "rec" : playing() ? "busy" : fs.existsSync(`${D}/muted`) ? "muted" : "idle";
+  const label = { rec: "● rec", busy: "▶ reply", muted: "○ muted", idle: "idle" }[cls];
+  let secs = "";
+  if (rec) {
+    const s = Math.max(0, Math.floor(Date.now() / 1000) - rec.start);
+    secs = ` ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  }
+  const what = {
+    rec: "listening - press Super+Ctrl+c to send",
+    busy: "pi's reply is being spoken aloud",
+    muted: "spoken replies muted - Super+z to unmute",
+    idle: "idle - press Super+Ctrl+c to talk",
+  }[cls];
+  const text = `pi ${label}${secs} · think ${l}`;
+  return JSON.stringify({
+    text,
+    class: cls,
+    tooltip: `${what}\nthinking: ${l} (click: cycle · right-click: choose)\nSuper+Ctrl+c: talk · Super+z: mute`,
+  });
 }
 
 switch (process.argv[2]) {

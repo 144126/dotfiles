@@ -40,12 +40,12 @@ status)
   out="" cls=""
   if r=$(rec_pid); then
     s=$(( $(date +%s) - ${r#* } ))
-    out="● recording $(clock $s)" cls=rec
+    out="voice ● rec $(clock $s)" cls=rec
   elif [ -f "$D/muted" ]; then
-    out="○ muted" cls=muted
+    out="voice ○ muted" cls=muted
   fi
   if [ "$n" -gt 0 ]; then
-    t="transcribing"; [ "$n" -gt 1 ] && t="$t $n"
+    t="… transcribing"; [ "$n" -gt 1 ] && t="$t $n"
     out="${out:+$out · }$t" cls=${cls:-busy}
   fi
   printf '{"text":"%s","class":"%s"}\n' "$out" "$cls"
