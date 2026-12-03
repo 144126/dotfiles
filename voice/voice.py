@@ -7,13 +7,13 @@ VAD_MODEL = os.path.expanduser("~/.local/share/voice/silero_vad.onnx")
 REC_CMD = os.environ.get("PI_VOICE_REC_CMD", "")
 TURN_MODEL = os.path.expanduser("~/models/kuroko/onnx/kuroko-stream.onnx")
 # quiet that ends a turn even when Kuroko hears the speaker holding the floor
-SILENCE_S = float(os.environ.get("PI_VOICE_SILENCE_S") or 2.0)
+SILENCE_S = float(os.environ.get("PI_VOICE_SILENCE_S") or 1.2)
 # after this much quiet, a turn ends once Kuroko's hold drops below TURN_HOLD.
-# On LiveKit's eot-bench (400 English turns) 0.4 s / 0.65 cut off 7% of mid-turn pauses at 0.74 s mean wait,
-# where Smart Turn v3.2 at 256/768 ms cut off 18% at 0.65 s. Checking at 0.3 s starts the reply sooner;
-# Kuroko still vetoes a pause while the speaker holds the floor.
+# Measured here on synthetic speech with a noisy pause: hold 0.65 cut off 4 of 12 mid-sentence pauses
+# (they sit at 0.59-0.65) at 0.96 s mean wait, while 0.5 cut none at 1.17 s mean wait. A wrong cut costs
+# more than 0.2 s of wait, so the threshold stays low and the 1.2 s fallback bounds the wait.
 TURN_AFTER_S = float(os.environ.get("PI_VOICE_TURN_AFTER_S") or 0.3)
-TURN_HOLD = float(os.environ.get("PI_VOICE_TURN_HOLD") or 0.65)
+TURN_HOLD = float(os.environ.get("PI_VOICE_TURN_HOLD") or 0.5)
 OUT_RATE = 24000
 FRAME = 512  # Silero's window: 32 ms at 16 kHz
 FRAME_S = FRAME / 16000
