@@ -80,7 +80,9 @@ const sock = (msg) =>
 const speak = (text) => (fs.existsSync(`${D}/muted`) ? Promise.resolve(true) : sock(`qp\n${text}`));
 
 function send_to_pane(p, text) {
-  tmux("send-keys", "-t", p, "-l", "--", text.replace(/\s*\n\s*/g, " "));
+  const line = text.replace(/\s*\n\s*/g, " ");
+  // spoken text is never a slash command; the space keeps pi from parsing it as one
+  tmux("send-keys", "-t", p, "-l", "--", line.startsWith("/") ? ` ${line}` : line);
   tmux("send-keys", "-t", p, "Enter");
 }
 
