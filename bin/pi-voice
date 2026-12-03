@@ -307,6 +307,10 @@ async function run_live() {
     return; // another press won the race
   }
   fs.rmSync(`${D}/muted`, { force: true });
+  // a press-to-talk speaker must not talk over the call
+  const old = pid("speak.pid");
+  if (old) process.kill(old, "SIGTERM");
+  await sock("stop\n");
   let conn = null,
     timer = null,
     closed = false;
