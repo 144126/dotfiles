@@ -9,9 +9,10 @@ TURN_MODEL = os.path.expanduser("~/models/kuroko/onnx/kuroko-stream.onnx")
 # quiet that ends a turn even when Kuroko hears the speaker holding the floor
 SILENCE_S = float(os.environ.get("PI_VOICE_SILENCE_S") or 2.0)
 # after this much quiet, a turn ends once Kuroko's hold drops below TURN_HOLD.
-# On LiveKit's eot-bench (400 English turns) this cut off 7% of mid-turn pauses at 0.74 s mean wait,
-# where Smart Turn v3.2 at 256/768 ms cut off 18% at 0.65 s
-TURN_AFTER_S = float(os.environ.get("PI_VOICE_TURN_AFTER_S") or 0.4)
+# On LiveKit's eot-bench (400 English turns) 0.4 s / 0.65 cut off 7% of mid-turn pauses at 0.74 s mean wait,
+# where Smart Turn v3.2 at 256/768 ms cut off 18% at 0.65 s. Checking at 0.3 s starts the reply sooner;
+# Kuroko still vetoes a pause while the speaker holds the floor.
+TURN_AFTER_S = float(os.environ.get("PI_VOICE_TURN_AFTER_S") or 0.3)
 TURN_HOLD = float(os.environ.get("PI_VOICE_TURN_HOLD") or 0.65)
 OUT_RATE = 24000
 FRAME = 512  # Silero's window: 32 ms at 16 kHz
@@ -195,19 +196,21 @@ def kill(p):
 
 
 stt = None
+stt_lock = threading.Lock()
 
 
 # Fluid Speech Pro (stt.py) is shared with Mod+Ctrl+E (voice-text) and Mod+q (voice-stream).
 def transcribe(pcm):
     global stt
-    if stt is None:
-        import importlib.util
+    with stt_lock:
+        if stt is None:
+            import importlib.util
 
-        spec = importlib.util.spec_from_file_location("stt", os.path.join(os.path.dirname(os.path.abspath(__file__)), "stt.py"))
-        m = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(m)
-        stt = m.load()
-    text = stt(np.frombuffer(pcm, np.int16)).strip()
+            spec = importlib.util.spec_from_file_location("stt", os.path.join(os.path.dirname(os.path.abspath(__file__)), "stt.py"))
+            m = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(m)
+            stt = m.load()
+        text = stt(np.frombuffer(pcm, np.int16)).strip()
     return text if re.search(r"\w", text) else ""
 
 
@@ -332,6 +335,9 @@ def call(c, f, model="fluid"):
     threading.Thread(target=commands, daemon=True).start()
     threading.Thread(target=stt, daemon=True).start()
     emit("ready" if aec else "ready noaec")
+    # load the speech model now, while the user starts talking, not after their first turn
+    if model != "canary":
+        threading.Thread(target=lambda: transcribe(b"\0\0" * 1600), daemon=True).start()
     pre = collections.deque(maxlen=16)
     hits = collections.deque(maxlen=10)
     speech = barge = None
@@ -373,10 +379,10 @@ def call(c, f, model="fluid"):
             barge = None
         voiced += prob >= 0.5
         silent = 0 if prob >= 0.35 else silent + 1
-        # a paused reply waits on this utterance, so a short pause ends it; otherwise Kuroko decides,
+        # a paused reply waits on this utterance, so Kuroko decides whether it is a pause or the end,
         # and a long enough quiet ends the turn regardless
         if barge:
-            done = silent * FRAME_S >= 0.5
+            done = (silent * FRAME_S >= 0.5 and (not turn or hold < TURN_HOLD)) or silent * FRAME_S >= SILENCE_S
         else:
             done = silent * FRAME_S >= SILENCE_S or (silent * FRAME_S >= TURN_AFTER_S and voiced >= 5 and hold < TURN_HOLD)
         if not done and len(speech) * FRAME_S < 120:

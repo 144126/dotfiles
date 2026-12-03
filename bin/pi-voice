@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// pi-voice toggle: Super+Ctrl+c. Press to talk, press again to send.
-// Mic -> voice-text (the same speech-to-text Mod+Ctrl+E pastes) -> the fixed pi session below, in a "pi-voice"
-// tmux window (opened in foot on first use) -> pi's replies spoken by Phonon through the voice daemon (/tmp/voice.sock).
-// Nothing keeps state between presses except the session id: any window, any process, same conversation.
+// pi-voice toggle: Super+Ctrl+c. Starts or ends a hands-free live conversation.
+// The voice daemon (/tmp/voice.sock) owns the mic: Silero VAD finds speech, Kuroko ends the turn, and a
+// barge-in pauses or stops pi's own speech. Each turn is typed into the fixed pi session below, in a
+// "pi-voice" tmux window (opened in foot on first use), and pi's replies are spoken by Phonon.
+// `ptt` keeps the old press-to-talk path; `run` is the live loop that `toggle` starts.
 // The waybar module calls `status`; clicking it cycles the thinking level, right-clicking picks one.
 import net from "node:net";
 import fs from "node:fs";
@@ -77,6 +78,11 @@ const sock = (msg) =>
 
 // "qp" = Phonon, streamed; a muted flag file silences the spoken replies
 const speak = (text) => (fs.existsSync(`${D}/muted`) ? Promise.resolve(true) : sock(`qp\n${text}`));
+
+function send_to_pane(p, text) {
+  tmux("send-keys", "-t", p, "-l", text.replace(/\s*\n\s*/g, " "));
+  tmux("send-keys", "-t", p, "Enter");
+}
 
 async function voice_daemon() {
   if (await sock("ping\n")) return true;
@@ -215,8 +221,7 @@ function deliver(text) {
       status("");
       return notify("could not open the pi-voice window");
     }
-    tmux("send-keys", "-t", p, "-l", text.replace(/\s*\n\s*/g, " "));
-    tmux("send-keys", "-t", p, "Enter");
+    send_to_pane(p, text);
     status("pi …");
     if (!pid("speak.pid")) spawn(process.argv[1], ["speak"], { detached: true, stdio: "ignore" }).unref();
   });
@@ -277,6 +282,148 @@ async function tail_speak() {
   }
 }
 
+// read whatever pi appended to the transcript since the last call
+function tailer(onMessage) {
+  let file = transcript();
+  let off = null;
+  let rest = "";
+  return () => {
+    file = transcript();
+    if (!file) return;
+    let size = 0;
+    try {
+      size = fs.statSync(file).size;
+    } catch {
+      return;
+    }
+    // first sight of the transcript: speak only what comes next, never the history
+    if (off === null) {
+      off = size;
+      return;
+    }
+    if (size < off) {
+      off = 0;
+      rest = "";
+    }
+    if (size <= off) return;
+    const fd = fs.openSync(file, "r");
+    const buf = Buffer.alloc(size - off);
+    const n = fs.readSync(fd, buf, 0, buf.length, off);
+    fs.closeSync(fd);
+    off += n;
+    const lines = (rest + buf.subarray(0, n).toString()).split("\n");
+    rest = lines.pop();
+    for (const l of lines) {
+      let r;
+      try {
+        r = JSON.parse(l);
+      } catch {
+        continue;
+      }
+      onMessage(r);
+    }
+  };
+}
+
+// live call: the daemon hears turns and interruptions, this loop types them into pi and speaks the replies
+async function run_live() {
+  if (pid("live.pid")) return;
+  fs.writeFileSync(`${D}/live.pid`, String(process.pid));
+  fs.rmSync(`${D}/muted`, { force: true });
+  let conn = null,
+    timer = null,
+    closed = false;
+  const done = async (why) => {
+    if (closed) return;
+    closed = true;
+    if (timer) clearInterval(timer);
+    try {
+      conn?.destroy();
+    } catch {}
+    try {
+      if (+fs.readFileSync(`${D}/live.pid`, "utf8") === process.pid) fs.rmSync(`${D}/live.pid`, { force: true });
+    } catch {}
+    status("");
+    await sock("stop\n");
+    if (why) notify(why);
+    process.exit();
+  };
+  if (!(await voice_daemon())) return done("voice daemon did not start");
+  const p = await window();
+  if (!p) return done("could not open the pi-voice window");
+  // hold speech while the user has the floor, so an interrupted reply does not keep talking;
+  // a backchannel flushes the held text, a real interruption drops it
+  let suppress = false,
+    held = [];
+  const tail = tailer((r) => {
+    if (r.type !== "message") return;
+    if (r.message?.role === "user") {
+      suppress = false;
+      held = [];
+      return;
+    }
+    if (r.message?.role !== "assistant") return;
+    for (const b of r.message.content ?? []) {
+      if (b.type !== "text" || !b.text.trim()) continue;
+      if (suppress) held.push(b.text);
+      else speak(b.text);
+    }
+  });
+  timer = setInterval(tail, 300);
+  process.on("SIGTERM", () => done());
+  process.on("SIGUSR1", () => {
+    if (fs.existsSync(`${D}/muted`)) sock("stop\n");
+    bar();
+  });
+  conn = net.connect(SOCK, () => conn.write("listen\n"));
+  let got = "";
+  conn.on("data", (d) => {
+    const lines = (got + d).split("\n");
+    got = lines.pop();
+    for (const l of lines) {
+      if (l.startsWith("ready")) {
+        status("pi ●");
+        notify(l === "ready" ? "listening - just speak" : "listening, no echo cancel: it can't hear you while it talks");
+      } else if (l === "speech") {
+        suppress = true;
+        status("pi ◉");
+      } else if (l === "heard") {
+        status("pi …");
+      } else if (l === "drop") {
+        suppress = false;
+        for (const t of held) speak(t);
+        held = [];
+        status("pi ●");
+      } else if (l.startsWith("text ")) {
+        const text = l.slice(5).trim();
+        if (!text) continue;
+        const say = text.toLowerCase().replace(/[.!?]+$/, "");
+        if (["mute yourself", "stop speaking", "be quiet"].includes(say)) {
+          fs.writeFileSync(`${D}/muted`, "");
+          sock("stop\n");
+          status("pi muted");
+          bar();
+        } else if (["unmute yourself", "speak again"].includes(say)) {
+          fs.rmSync(`${D}/muted`, { force: true });
+          status("pi ●");
+          bar();
+        } else {
+          suppress = true;
+          held = [];
+          try {
+            send_to_pane(p, text);
+          } catch {
+            return done("pi window closed");
+          }
+          status("pi …");
+        }
+      } else if (l.startsWith("error")) notify(l);
+    }
+  });
+  conn.on("error", () => done());
+  conn.on("close", () => done());
+}
+
 // set the level for the next launch and, when the session is open, in the running TUI too
 function apply_level(next) {
   set_level(next);
@@ -300,18 +447,25 @@ const playing = () => {
 function status_line() {
   const l = level();
   const rec = recording();
-  const cls = rec ? "rec" : playing() ? "busy" : fs.existsSync(`${D}/muted`) ? "muted" : "idle";
-  const label = { rec: "● rec", busy: "▶ reply", muted: "○ muted", idle: "idle" }[cls];
+  const live = pid("live.pid");
+  const muted = fs.existsSync(`${D}/muted`);
+  let cls = "idle";
+  if (rec) cls = "rec";
+  else if (live && playing()) cls = "busy";
+  else if (live && muted) cls = "muted";
+  else if (live) cls = "rec";
+  else if (playing()) cls = "busy";
+  const label = { rec: live ? "● live" : "● rec", busy: "▶ reply", muted: "○ muted", idle: "idle" }[cls];
   let secs = "";
   if (rec) {
     const s = Math.max(0, Math.floor(Date.now() / 1000) - rec.start);
     secs = ` ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   }
   const what = {
-    rec: "listening - press Super+Ctrl+c to send",
+    rec: live ? "live conversation - just speak" : "listening - press Super+Ctrl+c to send",
     busy: "pi's reply is being spoken aloud",
     muted: "spoken replies muted - Super+z to unmute",
-    idle: "idle - press Super+Ctrl+c to talk",
+    idle: "idle - press Super+Ctrl+c to start talking",
   }[cls];
   const text = `pi ${label}${secs} · think ${l}`;
   return JSON.stringify({
@@ -323,7 +477,15 @@ function status_line() {
 
 switch (process.argv[2]) {
   case "toggle":
+    if (recording()) stop();
+    else if (pid("live.pid")) process.kill(pid("live.pid"), "SIGTERM");
+    else spawn(process.argv[1], ["run"], { detached: true, stdio: "ignore" }).unref();
+    break;
+  case "ptt":
     recording() ? stop() : start();
+    break;
+  case "run":
+    run_live();
     break;
   case "speak":
     tail_speak();
@@ -351,16 +513,18 @@ switch (process.argv[2]) {
   }
   case "mute": {
     // not in use: exit 1 so mod-z moves on to Gemini Live
-    if (!recording() && !pid("speak.pid")) process.exit(1);
+    if (!recording() && !pid("speak.pid") && !pid("live.pid")) process.exit(1);
     const on = !fs.existsSync(`${D}/muted`);
     on ? fs.writeFileSync(`${D}/muted`, "") : fs.rmSync(`${D}/muted`, { force: true });
-    if (on) sock("stop\n");
+    const lp = pid("live.pid");
+    if (lp) process.kill(lp, "SIGUSR1");
+    else if (on) sock("stop\n");
     notify(on ? "spoken replies muted" : "spoken replies on");
     status(on ? "pi muted" : "pi ●");
     bar();
     break;
   }
   default:
-    console.error("pi-voice toggle|mute|send <text>|status|thinking|thinking-menu");
+    console.error("pi-voice toggle|ptt|run|mute|send <text>|status|thinking|thinking-menu");
     process.exit(1);
 }
