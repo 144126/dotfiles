@@ -4,7 +4,7 @@
     "height": 24,
     "modules-left": ["sway/workspaces"],
     "modules-center": [],
-    "modules-right": ["custom/voice-stream", "custom/voice", "tray", "keyboard-state", "pulseaudio", "custom/display", "custom/speed", /* "custom/data", */ "network", "cpu", "memory", "temperature", "disk", "battery", "custom/claude-voice", "custom/gemini", "clock"],
+    "modules-right": ["custom/voice-stream", "custom/voice", "tray", "keyboard-state", "pulseaudio", "custom/display", "custom/speed", /* "custom/data", */ "network", "cpu", "memory", "temperature", "disk", "battery", "custom/pi-voice", "custom/gemini", "clock"],
     "sway/workspaces": {
         "disable-scroll": true
     },
@@ -94,12 +94,15 @@
         "on-click": "~/.local/bin/sway-voice-global.sh",
         "on-click-right": "~/.local/bin/sway-voice-global.sh cancel"
     },
-    "custom/claude-voice": {
-        "exec": "cat ~/.local/state/claude-voice/status.txt 2>/dev/null || true",
-        "interval": 1,
+    "custom/pi-voice": {
+        "exec": "~/.local/bin/pi-voice status",
+        "return-type": "json",
+        "interval": 2,
+        "signal": 7,
         "format": "{}",
         "escape": false,
-        "hide-empty-text": true
+        "on-click": "~/.local/bin/pi-voice thinking",
+        "on-click-right": "~/.local/bin/pi-voice thinking-menu"
     },
     "custom/gemini": {
         "exec": "cat ~/.local/state/gemini-live-daemon/status.txt 2>/dev/null || true",

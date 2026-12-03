@@ -46,6 +46,19 @@ window#waybar {
     color: #aaaaaa;
 }
 
+#custom-pi-voice {
+    color: #88c0d0;
+}
+#custom-pi-voice.rec {
+    color: #bf616a;
+}
+#custom-pi-voice.busy {
+    color: #ebcb8b;
+}
+#custom-pi-voice.muted {
+    color: #5c5c5c;
+}
+
 #custom-data {
     color: #aaaaaa;
 }

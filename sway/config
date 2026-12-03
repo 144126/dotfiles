@@ -54,8 +54,10 @@ bindsym $mod+Shift+r exec sh -c 'sway-mirror --stop 2>/dev/null; pkill -USR2 way
 
 # Gemini Live: Super+Shift+z start/end session.
 bindsym --no-repeat $mod+Shift+z exec /home/i/gemini_daemon/always-on-audio.sh
-# Super+z: mute/unmute the live voice (Claude first, else Gemini Live)
+# Super+z: mute/unmute the live voice (pi first, else Gemini Live)
 bindsym --no-repeat $mod+z exec ~/.local/bin/mod-z
+# Super+Ctrl+c: pi voice call (pi-voice). Press to talk, press again to send. Super+z mutes.
+bindsym --no-repeat $mod+Control+c exec ~/.local/bin/pi-voice toggle
 
 # Super+a sends a screenshot into the live session. Super+Ctrl+t starts screen frames.
 bindsym --no-repeat $mod+a exec /home/i/gemini_daemon/mod-a.sh
