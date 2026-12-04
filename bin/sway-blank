@@ -32,7 +32,7 @@ try:
         r, _, _ = select.select(devs, [], [])
         for d in r:
             for ev in d.read():
-                if ev.type == e.EV_KEY and ev.code in (e.KEY_Q, e.KEY_O) and ev.value == 1:
+                if ev.type == e.EV_KEY and ev.code == e.KEY_1 and ev.value == 1:
                     down = set(d.active_keys())
                     done = bool(down & meta)
     wait_released()
