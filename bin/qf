@@ -1,0 +1,23 @@
+#!/bin/sh
+# qf: quick files. A menu of handy files, opened in Chrome (waybar: click "qf").
+#   qf             pick one and open it
+#   qf add FILE…   add files (the link is named after the file)
+#   qf rm NAME…    remove entries
+#   qf ls          list entries
+dir="${QF_DIR:-$HOME/.quick-files}"
+mkdir -p "$dir"
+case "$1" in
+	add)
+		shift
+		for f; do
+			if [ -e "$f" ]; then ln -sfn "$(realpath "$f")" "$dir/$(basename "$f")"; else echo "qf: no such file: $f" >&2; fi
+		done
+		;;
+	rm) shift; for n; do rm -f "$dir/$n"; done ;;
+	ls) ls -1 "$dir" ;;
+	*)
+		choice=$(ls -1 "$dir" | wmenu -i -l 20 -p 'quick files')
+		[ -n "$choice" ] || exit 0
+		exec chrome-1440fl "$dir/$choice"
+		;;
+esac
