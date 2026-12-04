@@ -26,16 +26,15 @@ for d in devs:
 subprocess.run(['swaymsg', 'output * power off'])
 
 meta = {e.KEY_LEFTMETA, e.KEY_RIGHTMETA}
-ctrl = {e.KEY_LEFTCTRL, e.KEY_RIGHTCTRL}
 done = False
 try:
     while not done:
         r, _, _ = select.select(devs, [], [])
         for d in r:
             for ev in d.read():
-                if ev.type == e.EV_KEY and ev.code == e.KEY_A and ev.value == 1:
+                if ev.type == e.EV_KEY and ev.code in (e.KEY_Q, e.KEY_O) and ev.value == 1:
                     down = set(d.active_keys())
-                    done = bool(down & meta and down & ctrl)
+                    done = bool(down & meta)
     wait_released()
     for d in devs:
         d.ungrab()
