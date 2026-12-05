@@ -77,7 +77,23 @@ const sock = (msg) =>
   });
 
 // "qp" = Phonon, streamed; a muted flag file silences the spoken replies
-const speak = (text) => (fs.existsSync(`${D}/muted`) ? Promise.resolve(true) : sock(`qp\n${text}`));
+const speak = (text) => {
+  // the spoken reply is also the only transcript of the AI side: keep the last line
+  // (waybar tooltip) and the conversation log, not just the audio
+  try {
+    fs.writeFileSync(`${D}/said`, text.trim().slice(0, 300));
+    const log = `${D}/transcript.log`;
+    if (fs.existsSync(log) && fs.statSync(log).size > 2e6) fs.writeFileSync(log, "");
+    fs.appendFileSync(log, `${new Date().toISOString()} pi: ${text.trim()}\n`);
+  } catch {}
+  // a live subtitle: one notification, replaced in place, so the AI's words are on screen too
+  if (process.env.PI_VOICE_SUBTITLE !== "0") {
+    try {
+      spawn("notify-send", ["-a", "voice", "-u", "low", "-t", "6000", "-r", "4242", "pi", text.trim().slice(0, 300)], { stdio: "ignore" }).unref();
+    } catch {}
+  }
+  return fs.existsSync(`${D}/muted`) ? Promise.resolve(true) : sock(`qp\n${text}`);
+};
 
 function send_to_pane(p, text) {
   const line = text.replace(/\s*\n\s*/g, " ");
@@ -343,6 +359,53 @@ async function run_live() {
   // a backchannel flushes the held text, a real interruption drops it
   let suppress = false,
     held = [];
+  // One message per utterance: when the turn detector cuts a sentence at a pause the
+  // daemon sends several short "text" lines, and each used to become its own pi message.
+  // Hold a fragment for PI_VOICE_MERGE_MS and join it with its continuation; a line that
+  // ends in . ! ? is complete and goes at once.
+  const MERGE_MS = Number(process.env.PI_VOICE_MERGE_MS ?? 900);
+  let pending = [],
+    pendingTimer = null;
+  const flush = () => {
+    if (pendingTimer) {
+      clearTimeout(pendingTimer);
+      pendingTimer = null;
+    }
+    const text = pending.join(" ").replace(/\s+/g, " ").trim();
+    pending = [];
+    if (!text) return;
+    const say = text.toLowerCase().replace(/[.!?]+$/, "");
+    if (["mute yourself", "stop speaking", "be quiet"].includes(say)) {
+      fs.writeFileSync(`${D}/muted`, "");
+      sock("stop\n");
+      status("pi muted");
+      bar();
+      return;
+    }
+    if (["unmute yourself", "speak again"].includes(say)) {
+      fs.rmSync(`${D}/muted`, { force: true });
+      status("pi ●");
+      bar();
+      return;
+    }
+    suppress = true;
+    held = [];
+    try {
+      fs.appendFileSync(`${D}/transcript.log`, `${new Date().toISOString()} you: ${text}\n`);
+    } catch {}
+    try {
+      send_to_pane(p, text);
+    } catch {
+      return done("pi window closed");
+    }
+    status("pi …");
+  };
+  const queue = (text) => {
+    pending.push(text);
+    if (pendingTimer) clearTimeout(pendingTimer);
+    if (/[.!?]$/.test(text) || pending.join(" ").length > 300) return flush();
+    pendingTimer = setTimeout(flush, MERGE_MS);
+  };
   const tail = tailer((r) => {
     if (r.type !== "message") return;
     if (r.message?.role === "user") {
@@ -379,27 +442,7 @@ async function run_live() {
         status("pi ●");
       } else if (l.startsWith("text ")) {
         const text = l.slice(5).trim();
-        if (!text) continue;
-        const say = text.toLowerCase().replace(/[.!?]+$/, "");
-        if (["mute yourself", "stop speaking", "be quiet"].includes(say)) {
-          fs.writeFileSync(`${D}/muted`, "");
-          sock("stop\n");
-          status("pi muted");
-          bar();
-        } else if (["unmute yourself", "speak again"].includes(say)) {
-          fs.rmSync(`${D}/muted`, { force: true });
-          status("pi ●");
-          bar();
-        } else {
-          suppress = true;
-          held = [];
-          try {
-            send_to_pane(p, text);
-          } catch {
-            return done("pi window closed");
-          }
-          status("pi …");
-        }
+        if (text) queue(text);
       } else if (l.startsWith("error")) notify(l);
     }
   });
@@ -450,11 +493,15 @@ function status_line() {
     muted: "spoken replies muted - Super+z to unmute",
     idle: "idle - press Super+Ctrl+c to start talking",
   }[cls];
+  let said = "";
+  try {
+    said = fs.readFileSync(`${D}/said`, "utf8").trim();
+  } catch {}
   const text = `pi ${label}${secs} · think ${l}`;
   return JSON.stringify({
     text,
     class: cls,
-    tooltip: `${what}\nthinking: ${l} (click: cycle · right-click: choose)\nSuper+Ctrl+c: talk · Super+z: mute`,
+    tooltip: `${what}\n${said ? `last said: ${said}\n` : ""}thinking: ${l} (click: cycle · right-click: choose)\nSuper+Ctrl+c: talk · Super+z: mute`,
   });
 }
 
