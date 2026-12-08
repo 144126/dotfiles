@@ -1,0 +1,134 @@
+#!/home/ed/.venvs/voice/bin/python
+"""Simple Phonon 31M (Juniper) TTS CLI helper for playable T3 Code audio files.
+
+Usage:
+  phonon "Hello world"
+  echo "Long reply..." | phonon -o /abs/path/reply.mp3 --md
+  phonon -f /abs/path/script.txt --title "Market Update" --md
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import sys
+import wave
+from datetime import datetime
+from pathlib import Path
+
+import numpy as np
+import ptts
+
+DEFAULT_DIR = Path.home() / ".cache" / "phonon"
+MODEL = "hf://gradium/phonon-31m-en"
+SAMPLE_RATE = 24000
+
+
+def clean_text(text: str) -> str:
+    """Strip common Markdown syntax and fix known Phonon pronunciations."""
+    text = re.sub(r"```.*?```", " ", text, flags=re.S)
+    text = re.sub(r"`([^`]+)`", r"\1", text)
+    text = re.sub(r"!\[[^\]]*\]\([^)]+\)", " ", text)
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
+    text = re.sub(r"^#{1,6}\s+", "", text, flags=re.M)
+    text = re.sub(r"^[-*•]\s+", "", text, flags=re.M)
+    text = re.sub(r"\|", ", ", text)
+    text = re.sub(r"[*_~]+", "", text)
+    text = re.sub(r"\bOpenAI\b", "Open A I", text, flags=re.I)
+    text = re.sub(r"\bAI\b", "A I", text)
+    text = re.sub(r"\bLLM\b", "L L M", text)
+    text = re.sub(r"\bMT5\b", "MetaTrader 5", text)
+    text = re.sub(r"\bXAUUSD\b", "Gold", text)
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    return text.strip()
+
+
+def synthesize(text: str, out_path: Path, voice: str, quant: str, threads: int, pause_s: float) -> tuple[Path, float]:
+    ptts.set_num_threads(threads)
+    tts = ptts.TTS(MODEL, lang="en", quant=quant)
+    paras = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
+    if not paras:
+        raise SystemExit("phonon: empty input text")
+
+    chunks: list[np.ndarray] = []
+    pause = np.zeros(int(SAMPLE_RATE * pause_s), dtype=np.float32) if pause_s > 0 else None
+    for i, para in enumerate(paras):
+        with tts.stream(para, voice=voice) as audio:
+            for pcm in audio:
+                chunks.append(np.asarray(pcm, dtype=np.float32))
+        if pause is not None and i < len(paras) - 1:
+            chunks.append(pause)
+
+    full = np.clip(np.concatenate(chunks), -1.0, 1.0)
+    dur = len(full) / float(SAMPLE_RATE)
+    pcm16 = (full * 32767.0).astype("<i2")
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    want_mp3 = out_path.suffix.lower() == ".mp3"
+    wav_path = out_path.with_suffix(".wav") if want_mp3 else out_path
+
+    with wave.open(str(wav_path), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(SAMPLE_RATE)
+        wf.writeframes(pcm16.tobytes())
+
+    final_path = wav_path
+    if want_mp3:
+        if shutil.which("ffmpeg"):
+            subprocess.run(
+                ["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav_path), "-codec:a", "libmp3lame", "-b:a", "96k", str(out_path)],
+                check=True,
+            )
+            wav_path.unlink(missing_ok=True)
+            final_path = out_path
+        else:
+            print("phonon: ffmpeg not found, keeping .wav", file=sys.stderr)
+
+    return final_path.resolve(), dur
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description="Synthesize speech with Phonon 31M for inline playback in T3 Code.")
+    p.add_argument("text", nargs="*", help="Text to speak (reads stdin if omitted and no -f)")
+    p.add_argument("-f", "--file", help="Read text from file")
+    p.add_argument("-o", "--output", help="Output path (.mp3 or .wav; default: ~/.cache/phonon/speech-<ts>.mp3)")
+    p.add_argument("-v", "--voice", default=os.environ.get("PI_VOICE_NAME") or "Juniper", help="Voice name (default: Juniper)")
+    p.add_argument("-q", "--quant", default="q8", help="Quantization (default: q8)")
+    p.add_argument("--threads", type=int, default=4, help="CPU threads (default: 4)")
+    p.add_argument("--pause", type=float, default=0.4, help="Seconds pause between paragraphs (default: 0.4)")
+    p.add_argument("--raw", action="store_true", help="Skip Markdown/pronunciation cleanup")
+    p.add_argument("--md", action="store_true", help="Print Markdown embed ![title](/abs/path) instead of raw path")
+    p.add_argument("--title", default="Audio response", help="Alt title for --md output")
+    args = p.parse_args()
+
+    if args.file:
+        raw = Path(args.file).read_text(encoding="utf-8")
+    elif args.text:
+        raw = " ".join(args.text)
+    elif not sys.stdin.isatty():
+        raw = sys.stdin.read()
+    else:
+        p.error("Provide text argument, -f FILE, or pipe text on stdin.")
+
+    text = raw.strip() if args.raw else clean_text(raw)
+    if args.output:
+        out_path = Path(args.output).expanduser()
+    else:
+        ext = ".mp3" if shutil.which("ffmpeg") else ".wav"
+        ts = datetime.now().strftime("%Y%m%d-%H%M%S")
+        out_path = DEFAULT_DIR / f"speech-{ts}{ext}"
+
+    final_path, dur = synthesize(text, out_path, args.voice, args.quant, args.threads, args.pause)
+    kb = final_path.stat().st_size / 1024.0
+    print(f"phonon: {final_path} ({dur:.1f}s, {kb:.0f} KB)", file=sys.stderr)
+    if args.md:
+        print(f"![{args.title}]({final_path})")
+    else:
+        print(final_path)
+
+
+if __name__ == "__main__":
+    main()
