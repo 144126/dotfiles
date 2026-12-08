@@ -1,0 +1,11 @@
+#!/bin/bash
+# Launch Ed's T3 Code fork: the newest AppImage in the fork's release dir.
+set -euo pipefail
+
+app=$(ls -1t /home/ed/i/144126/t3code/release/T3-Code-*-x86_64.AppImage 2>/dev/null | head -n1)
+if [ -z "$app" ]; then
+    echo "t3-code-ed: no T3 Code AppImage found in ~/i/144126/t3code/release" >&2
+    exit 1
+fi
+
+exec "$app" "$@"

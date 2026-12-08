@@ -28,6 +28,8 @@ exec_always flock -n $XDG_RUNTIME_DIR/battery-notify.lock sh -c 'while :; do ~/.
 exec while :; do ~/.local/bin/headphone-autoswitch; sleep 2; done
 exec ~/i/me/rope/bin/run
 exec ~/.local/bin/lfm-server
+exec ~/.local/bin/chrome-1440fl
+exec ~/.local/bin/t3-code-ed
 bindsym $mod+n exec ~/i/me/rope/bin/rope
 exec_always /home/i/gemini_daemon/run.sh
 exec_always ~/.local/bin/sway-screen-rec-audio.sh
