@@ -1,3 +1,0 @@
-#!/bin/bash
-# Super+z: mute/unmute the live voice: pi voice call, else Gemini Live.
-~/.local/bin/pi-voice mute || /usr/bin/node /home/i/gemini_daemon/client.mjs mute
