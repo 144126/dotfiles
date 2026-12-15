@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Launch MetaTrader 5 visibly on Sway (WINEPREFIX=~/.mt5, /portable).
+# - If already visible in Sway, focuses the existing window.
+# - If headless tmux "m4y" (Xvfb) or any orphaned headless terminal64.exe holds ~/.mt5, hands off cleanly first.
+set -euo pipefail
+
+MT5_PREFIX="$HOME/.mt5"
+MT5_DIR="$MT5_PREFIX/drive_c/Program Files/MetaTrader 5"
+LOG="/tmp/metatrader5-launch.log"
+
+has_mt5_proc() {
+    ps -eo args= | grep -q '[t]erminal64\.exe'
+}
+
+# Detect active Sway IPC socket (needed if launched with stale/unset SWAYSOCK)
+if [ -z "${SWAYSOCK:-}" ] || [ ! -S "${SWAYSOCK:-}" ]; then
+    sway_pid=$(pgrep -x sway | head -n 1 || true)
+    if [ -n "$sway_pid" ] && [ -S "/run/user/$(id -u)/sway-ipc.$(id -u).${sway_pid}.sock" ]; then
+        export SWAYSOCK="/run/user/$(id -u)/sway-ipc.$(id -u).${sway_pid}.sock"
+    fi
+fi
+
+# 1. If a visible MetaTrader 5 window already exists in Sway, focus it and exit cleanly.
+if [ -n "${SWAYSOCK:-}" ] && [ -S "${SWAYSOCK:-}" ]; then
+    if swaymsg -t get_tree 2>/dev/null | grep -q '"class": "terminal64.exe"'; then
+        swaymsg '[class="terminal64.exe"] focus' >/dev/null 2>&1 || true
+        exit 0
+    fi
+fi
+
+# 2. Prevent concurrent launches from colliding.
+exec 9>"/tmp/metatrader5-launch.lock"
+flock -n 9 || exit 0
+
+# 3. Hand off cleanly if headless tmux "m4y" (or any orphaned headless terminal64.exe) is holding ~/.mt5.
+if tmux has-session -t m4y 2>/dev/null; then
+    tmux kill-session -t m4y 2>/dev/null || true
+    for _ in $(seq 1 20); do
+        has_mt5_proc || break
+        sleep 0.25
+    done
+    WINEPREFIX="$MT5_PREFIX" wineserver -k >/dev/null 2>&1 || true
+    WINEPREFIX="$MT5_PREFIX" wineserver -w >/dev/null 2>&1 || true
+elif has_mt5_proc; then
+    # Running without a visible Sway window (orphaned headless instance) -> reset ~/.mt5 wineserver
+    WINEPREFIX="$MT5_PREFIX" wineserver -k >/dev/null 2>&1 || true
+    WINEPREFIX="$MT5_PREFIX" wineserver -w >/dev/null 2>&1 || true
+fi
+
+# 4. Launch MetaTrader 5 visibly on Sway's XWayland DISPLAY in /portable mode.
+export WINEPREFIX="$MT5_PREFIX"
+export WINEDEBUG=-all
+export TMPDIR=/tmp
+export DISPLAY="${DISPLAY:-:0}"
+export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-1}"
+
+cd "$MT5_DIR"
+nohup wine "$MT5_DIR/terminal64.exe" /portable >"$LOG" 2>&1 </dev/null &
+disown || true

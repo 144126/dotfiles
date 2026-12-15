@@ -10,10 +10,27 @@ CMDS="$HOME/.config/sway/commands.txt"
 SEP=$'\x1f'
 
 # No cache file: a stale lookup cache hid newly installed apps.
+# Skip NoDisplay=true and Hidden=true entries (per Desktop Entry Spec) so
+# URL-protocol / MIME handlers (e.g. wine-protocol-mql5buy) never pollute the menu.
 list=$({
-    # desktop entries
-    grep -H -m1 '^Name=.' /usr/share/applications/*.desktop "$HOME"/.local/share/applications/*.desktop 2>/dev/null |
-        awk -v s="$SEP" '{ i = index($0, ":"); print substr($0, i + 6) s "@@DESKTOP@@" s substr($0, 1, i - 1) }'
+    shopt -s nullglob
+    desktop_files=(/usr/share/applications/*.desktop "$HOME"/.local/share/applications/*.desktop)
+    if [ ${#desktop_files[@]} -gt 0 ]; then
+        awk -v s="$SEP" '
+            FNR == 1 {
+                if (fname != "") emit()
+                fname = FILENAME; in_main = 0; name = ""; hide = 0
+            }
+            /^\[Desktop Entry\][[:space:]]*$/ { in_main = 1; next }
+            /^\[/ { in_main = 0; next }
+            in_main && /^Name=./ && name == "" { name = substr($0, 6); next }
+            in_main && /^(NoDisplay|Hidden)=true[[:space:]]*$/ { hide = 1; next }
+            END { if (fname != "") emit() }
+            function emit() {
+                if (!hide && name != "") print name s "@@DESKTOP@@" s fname
+            }
+        ' "${desktop_files[@]}" 2>/dev/null
+    fi
 
     # custom commands
     if [ -f "$CMDS" ]; then
@@ -43,8 +60,24 @@ target=$(printf '%s' "$match" | awk -F"$SEP" '{print $3}')
 
 case "$kind" in
     @@DESKTOP@@)
-        exec=$(grep -m1 '^Exec=' "$target" 2>/dev/null | cut -d= -f2- | sed 's/ *%[fFuUdDnNickvm]//g')
-        term=$(grep -m1 '^Terminal=' "$target" 2>/dev/null | cut -d= -f2)
+        exec=$(awk '
+            /^\[Desktop Entry\][[:space:]]*$/ { in_main=1; next }
+            /^\[/ { in_main=0; next }
+            in_main && /^Exec=/ { print substr($0, 6); exit }
+        ' "$target" 2>/dev/null | sed 's/ *%[fFuUdDnNickvm]//g')
+        path=$(awk '
+            /^\[Desktop Entry\][[:space:]]*$/ { in_main=1; next }
+            /^\[/ { in_main=0; next }
+            in_main && /^Path=/ { print substr($0, 6); exit }
+        ' "$target" 2>/dev/null)
+        term=$(awk '
+            /^\[Desktop Entry\][[:space:]]*$/ { in_main=1; next }
+            /^\[/ { in_main=0; next }
+            in_main && /^Terminal=/ { print substr($0, 10); exit }
+        ' "$target" 2>/dev/null)
+        if [ -n "$path" ] && [ -d "$path" ]; then
+            cd "$path" || true
+        fi
         if [ "$term" = "true" ]; then
             setsid "$TERM" -e sh -c "$exec" >/dev/null 2>&1 &
         else
