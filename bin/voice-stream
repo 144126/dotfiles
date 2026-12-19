@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script --quiet
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["onnx-asr[cpu]==0.12.0", "numpy", "sounddevice"]
+# dependencies = ["mediapipe==1.2.0", "numpy", "sounddevice"]
 # ///
 # Mod+q: press to talk, press again to stop. Each phrase is typed into the focused window once, when you pause.
 # No live words and no corrections afterwards. Same local model as Mod+Ctrl+E (voice/stt.py).

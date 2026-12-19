@@ -199,7 +199,7 @@ stt = None
 stt_lock = threading.Lock()
 
 
-# Fluid Speech Pro (stt.py) is shared with Mod+Ctrl+E (voice-text) and Mod+q (voice-stream).
+# Cohere Transcribe 2 Nano (stt.py) is shared with Mod+Ctrl+E (voice-text) and Mod+q (voice-stream).
 def transcribe(pcm):
     global stt
     with stt_lock:
@@ -282,7 +282,7 @@ class Turn:
         return self.hold
 
 
-def call(c, f, model="fluid"):
+def call(c, f, model="cohere"):
     decode = transcribe
     if model == "canary":
         from canary import transcribe as decode

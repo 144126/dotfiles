@@ -99,4 +99,4 @@ To test, pass a separate temporary file path and a separate `XDG_RUNTIME_DIR`.
 ## Voice keys
 
 - `Super+z` mutes or unmutes a live Claude call, else Gemini Live.
-- Speech-to-text is `bin/voice-text` (local Fluid Speech Pro int8 via `voice/stt.py`, model in `~/models/fluid-speech-pro`), used by `Mod+Ctrl+E` dictation.
+- Speech-to-text is `bin/voice-text` (local Cohere Transcribe 2 Nano int8 via `voice/stt.py`, model in `~/models/litert-community/cohere-transcribe-2.0-nano/cohere-transcribe-2.0-nano_int8.litertlm`), used by `Mod+Ctrl+E` dictation.
