@@ -28,7 +28,7 @@ BARGE_S = 1.5  # talking this long over a paused reply is a real interruption, w
 BACKCHANNEL = set("mhm mm mmhmm hmm uh huh um ah oh yeah yes yep yup ok okay right sure alright all cool nice got it i see".split())
 texts, pcms = queue.Queue(), queue.Queue()
 phonon = None
-VOICE = os.environ.get("PI_VOICE_NAME") or "Juniper"  # Phonon 31M female US voice, top DistillMOS pick
+VOICE = os.environ.get("PI_VOICE_NAME") or "Tilly"  # Phonon 4.5M built-in default female voice
 
 
 def end(p, now=False):
@@ -74,13 +74,13 @@ def playing():
 
 
 def tts_chunks(text):
-    """The on-device voice: Phonon 31M (gradium, via ptts), Juniper. Streams float32 24 kHz chunks."""
+    """The on-device voice: Phonon 4.5M (gradium, via ptts), Tilly. Streams float32 24 kHz chunks."""
     global phonon
     if phonon is None:
         import ptts
 
-        ptts.set_num_threads(4)  # 4 threads: ~1.9x realtime, first audio ~0.3 s on this i7-8565U
-        phonon = ptts.TTS("hf://gradium/phonon-31m-en", lang="en", quant="q8")
+        ptts.set_num_threads(4)  # 4 threads: ~3.2x realtime, first audio ~0.09 s on this i7-8565U
+        phonon = ptts.TTS("hf://gradium/phonon-4.5m-en-9voices", lang="en", quant="q8")
     text = re.sub(r"\bOpenAI\b", "Open A I", text, flags=re.I)  # Phonon says bare "OpenAI" like "OpenA"
     with phonon.stream(text, voice=VOICE) as audio:
         for pcm in audio:

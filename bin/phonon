@@ -1,5 +1,5 @@
 #!/home/ed/.venvs/voice/bin/python
-"""Simple Phonon 31M (Juniper) TTS CLI helper for playable T3 Code audio files.
+"""Simple Phonon 4.5M (Tilly) TTS CLI helper for playable T3 Code audio files.
 
 Usage:
   phonon "Hello world"
@@ -22,7 +22,7 @@ import numpy as np
 import ptts
 
 DEFAULT_DIR = Path.home() / ".cache" / "phonon"
-MODEL = "hf://gradium/phonon-31m-en"
+MODEL = "hf://gradium/phonon-4.5m-en-9voices"
 SAMPLE_RATE = 24000
 
 
@@ -91,11 +91,11 @@ def synthesize(text: str, out_path: Path, voice: str, quant: str, threads: int, 
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description="Synthesize speech with Phonon 31M for inline playback in T3 Code.")
+    p = argparse.ArgumentParser(description="Synthesize speech with Phonon 4.5M for inline playback in T3 Code.")
     p.add_argument("text", nargs="*", help="Text to speak (reads stdin if omitted and no -f)")
     p.add_argument("-f", "--file", help="Read text from file")
     p.add_argument("-o", "--output", help="Output path (.mp3 or .wav; default: ~/.cache/phonon/speech-<ts>.mp3)")
-    p.add_argument("-v", "--voice", default=os.environ.get("PI_VOICE_NAME") or "Juniper", help="Voice name (default: Juniper)")
+    p.add_argument("-v", "--voice", default=os.environ.get("PI_VOICE_NAME") or "Tilly", help="Voice name (default: Tilly)")
     p.add_argument("-q", "--quant", default="q8", help="Quantization (default: q8)")
     p.add_argument("--threads", type=int, default=4, help="CPU threads (default: 4)")
     p.add_argument("--pause", type=float, default=0.4, help="Seconds pause between paragraphs (default: 0.4)")
