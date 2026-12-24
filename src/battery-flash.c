@@ -107,7 +107,8 @@ static void global(void *d, struct wl_registry *reg, uint32_t name, const char *
 	else if (!strcmp(iface, wp_single_pixel_buffer_manager_v1_interface.name))
 		spb = wl_registry_bind(reg, name, &wp_single_pixel_buffer_manager_v1_interface, 1);
 	else if (!strcmp(iface, wl_output_interface.name)) {
-		if (comp && shell)
+		/* before `empty` exists a new surface would take all clicks: queue it */
+		if (empty)
 			add_output(name, wl_registry_bind(reg, name, &wl_output_interface, 1));
 		else if (n_pending < 16)
 			pending_outputs[n_pending++] = (int)name;
