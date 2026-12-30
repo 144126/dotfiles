@@ -25,5 +25,19 @@ if ! curl -sf --max-time 1 http://127.0.0.1:9225/json/version >/dev/null; then
     sleep 0.3
   done
 fi
+# Another tab taking the window leaves ours undrawn, and Chrome then holds each click 5 s: bring it forward first.
+front() {
+  local a prev= s=abevac
+  for a; do [[ $prev != --session ]] || s=$a; prev=$a; done
+  for a; do
+    case $a in
+      click|dblclick|fill|type|press|hover|focus|check|uncheck|select|drag|batch|screenshot|scroll|find)
+        printf '{"id":"front","action":"bringtofront"}\n' |
+          socat -t5 - "UNIX-CONNECT:${XDG_RUNTIME_DIR:-$HOME/.agent-browser}/agent-browser/$s.sock" >/dev/null 2>&1 || true
+        return ;;
+    esac
+  done
+}
 export AGENT_BROWSER_IDLE_TIMEOUT_MS=900000
+front "$@"
 exec agent-browser --session abevac --cdp 9225 --headed false --auto-connect false "$@"
