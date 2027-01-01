@@ -1,0 +1,67 @@
+#!/bin/bash
+# Restarts Ed's T3 Code fork safely: asks sway (which outlives T3) to run this script
+# detached, stops the old AppImage processes, then asks sway to start T3 again.
+# Usage: t3-code-restart [delay-seconds]
+set -u
+
+SELF=$(readlink -f "$0")
+
+if [ "${1:-}" != "--detached" ]; then
+    delay=${1:-20}
+    swaymsg exec -- /bin/bash "$SELF" --detached "$delay" >/dev/null
+    exit $?
+fi
+
+delay=${2:-20}
+log=${T3CODE_RESTART_LOG:-/tmp/t3-code-restart.log}
+exec >> "$log" 2>&1
+
+echo "=== $(date -Is) restart scheduled through sway (delay ${delay}s) ==="
+sleep "$delay"
+cd /home/ed || exit 1
+
+old_pids=$(pgrep -f '^/tmp/\.mount_T3-Cod|^/home/ed/i/144126/t3code/release/T3-Code-[^ ]*\.AppImage$|^sh -c /home/ed/\.local/bin/t3-code-ed$' | tr '\n' ' ')
+echo "old pids: $old_pids"
+
+main_pid=$(pgrep -f '^/tmp/\.mount_T3-Cod[^ ]*/t3code$' | head -n1)
+if [ -n "$main_pid" ]; then
+    echo "sending SIGTERM to main Electron pid $main_pid"
+    kill -TERM "$main_pid" 2>/dev/null
+fi
+
+for _ in $(seq 1 40); do
+    pgrep -f '^/tmp/\.mount_T3-Cod' >/dev/null 2>&1 || break
+    sleep 0.5
+done
+
+echo "killing leftovers"
+pgrep -f '^/tmp/\.mount_T3-Cod' | xargs -r kill -KILL 2>/dev/null
+if [ -n "$old_pids" ]; then
+    # shellcheck disable=SC2086
+    kill -KILL $old_pids 2>/dev/null
+fi
+
+for _ in $(seq 1 20); do
+    pgrep -f '^/tmp/\.mount_T3-Cod' >/dev/null 2>&1 || break
+    sleep 0.5
+done
+
+if mount | grep -q 'type fuse.T3-Code'; then
+    for mnt in $(mount | awk '/type fuse.T3-Code/ {print $3}'); do
+        echo "unmounting $mnt"
+        fusermount -u "$mnt" 2>/dev/null || umount "$mnt" 2>/dev/null || true
+    done
+fi
+
+app=$(ls -1t /home/ed/i/144126/t3code/release/T3-Code-*-x86_64.AppImage | head -n1)
+echo "asking sway to launch $app at $(date -Is)"
+swaymsg exec -- /home/ed/.local/bin/t3-code-ed >/dev/null
+launch=$?
+
+sleep 3
+main=$(pgrep -f '^/tmp/\.mount_T3-Cod[^ ]*/t3code$' | head -n1)
+if [ -n "$main" ]; then
+    echo "T3 reopened: main pid $main at $(date -Is)"
+else
+    echo "T3 did not reopen at $(date -Is) (swaymsg exit $launch)"
+fi
