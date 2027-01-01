@@ -26,3 +26,22 @@ Host pilotspan-dev-workspace
     # mic + whisper channels back to this laptop (used by remote pi Ctrl+R)
     RemoteForward 127.0.0.1:18082 127.0.0.1:8082
     RemoteForward 127.0.0.1:18083 127.0.0.1:8082
+
+# plain alias for T3 Code's SSH environment: no forwards, no multiplexing, so its
+# ssh cannot collide with the forwarding master above
+Host pilotspan
+    HostName 192.168.122.80
+    User ghogan
+    PubkeyAuthentication yes
+    IdentitiesOnly yes
+    IdentityFile ~/.ssh/id_ed25519_pilotspan
+    AddKeysToAgent yes
+    GSSAPIAuthentication no
+    Compression no
+    TCPKeepAlive yes
+    ServerAliveInterval 30
+    ServerAliveCountMax 3
+    ControlMaster no
+    ControlPath none
+    AddressFamily inet
+    SetEnv TERM=xterm-256color

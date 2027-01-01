@@ -35,6 +35,10 @@ Read ~/ed.md before product/naming/taste calls. ~/me.md: this machine only, pers
 - Claude voice: `claude-voice toggle` (Super+Ctrl+z) opens a `voice` window via `cwin`; mic → Canary → typed in, replies → spoken by Phonon (43 MB build `~/models/phonon-31m-en-small`; rebuild: `~/.venvs/voice/bin/python dotfiles/voice/shrink_phonon.py`) through the voice daemon (`/tmp/voice.sock`, `dotfiles/voice/voice.py`, venv `~/.venvs/voice`: `q` and `qp` both Phonon); Super+z (`mod-z`) mutes. Voice choice: `speak()` in `dotfiles/bin/claude-voice`.
 - Samsung adb (A07 SM-A075F, serial R83Y81BGJSJ): Auto Blocker blocks USB debug (Settings > Security and privacy > Auto Blocker off); udev rule `/etc/udev/rules.d/51-android-samsung.rules` (vendor 04e8). Offline test: `adb shell cmd connectivity airplane-mode enable`, then `disable` to restore.
 
+- grok CLI headless image: `grok -p ... --json-schema ... --tools image_gen --reasoning-effort low` -> `.structuredOutput` (default effort can think 5+ min). Env `GROK_MEMORY=0 GROK_MEMTRACE=0`; image in `~/.grok/sessions/<urlencoded cwd>/<sid>/images/`, rm after. X bots: `~/i/zen` (x.ts posts; zen.ts art to @1440fl every 9 min; evac.ts text to @evacpros 09:00/18:00 Lagos via Claude Opus max, brief evac.md).
+- EVAC socials (X @evacpros, Google/YouTube i@evac.ng; Instagram/Threads skipped) = `ab-evac`, silent Chrome on 9225; `ab-evac-check` shows which logins hold; relogin = `~/i/zen/plan/evac` login leaves. Close the visible evac Chrome with `pkill -TERM` and wait for exit, or Google cookies are lost.
+- `pkill -f <pat>` kills its own Claude shell (exit 144) if that command line also contains <pat>: run it alone.
+
 # Commits
 Conventional Commits: `<type>(<scope>): <imperative, ≤50, lowercase, no period>`, blank line, body at 72 (what+why, `- ` bullets), trailers last. Body required for breaking, security, migration, revert.
 
@@ -49,7 +53,7 @@ Conventional Commits: `<type>(<scope>): <imperative, ≤50, lowercase, no period
 - Commit+push done work without asking. Never commit `.env` or unrelated changes.
 
 # Memory
-Start: `know wake`, then `know ask "<the task>"`. Note: `know note "<≤280 chars>"`. Recall: `know ask "<question>"` finds by meaning; `know grep <regex>` finds exact words. Never edit `~/.know`.
+Start: `know start "<request and intent>"`, then `know ask "<the task>"`. Note: `know note "<≤280 chars>"`. Recall: `know ask "<question>"` finds by meaning; `know grep <regex>` finds exact words. Never edit `~/.know`.
 
 # Media traps
 - Spotify/SoundCloud can yield 30s previews: verify `ffprobe -v error -show_entries format=duration <file>` before beat analysis; use the full local song when YouTube returns HTTP 403.

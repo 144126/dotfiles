@@ -4,7 +4,7 @@
     "height": 24,
     "modules-left": ["sway/workspaces"],
     "modules-center": [],
-    "modules-right": ["custom/voice-stream", "custom/voice", "tray", "keyboard-state", "pulseaudio", "custom/display", "custom/speed", /* "custom/data", */ "network", "cpu", "memory", "temperature", "disk", "battery", "custom/pi-voice", "custom/gemini", "clock"],
+    "modules-right": ["custom/voice-stream", "custom/voice", "custom/qf", "tray", "keyboard-state", "pulseaudio", "custom/display", "custom/speed", /* "custom/data", */ "network", "cpu", "memory", "temperature", "disk", "battery", "custom/subq", "custom/agy", "clock"],
     "sway/workspaces": {
         "disable-scroll": true
     },
@@ -84,6 +84,11 @@
         "hide-empty-text": true,
         "on-click": "~/.local/bin/voice-stream"
     },
+    "custom/qf": {
+        "format": "qf",
+        "tooltip": "quick files",
+        "on-click": "~/.local/bin/qf"
+    },
     "custom/voice": {
         "exec": "~/.local/bin/sway-voice-global.sh status",
         "return-type": "json",
@@ -94,24 +99,22 @@
         "on-click": "~/.local/bin/sway-voice-global.sh",
         "on-click-right": "~/.local/bin/sway-voice-global.sh cancel"
     },
-    "custom/pi-voice": {
-        "exec": "~/.local/bin/pi-voice status",
+    "custom/subq": {
+        "exec": "~/.config/waybar/subq-usage.sh",
         "return-type": "json",
-        "interval": 2,
-        "signal": 7,
+        "interval": 5,
+        "signal": 6,
         "format": "{}",
-        "escape": false,
-        "on-click": "~/.local/bin/pi-voice thinking",
-        "on-click-right": "~/.local/bin/pi-voice thinking-menu"
+        "on-click": "pkill -RTMIN+6 waybar"
     },
-    "custom/gemini": {
-        "exec": "cat ~/.local/state/gemini-live-daemon/status.txt 2>/dev/null || true",
-        "exec-if": "test -S $XDG_RUNTIME_DIR/gemini-live.sock",
-        "interval": 1,
+    "custom/agy": {
+        "exec": "~/.config/waybar/agy-usage.py",
+        "return-type": "json",
+        "interval": 15,
+        "signal": 5,
         "format": "{}",
-        "escape": false,
-        "hide-empty-text": true
-    }
+        "on-click": "pkill -RTMIN+5 waybar"
+    },
     // "custom/data": {
     //     "exec": "~/.local/bin/datacount 2>/dev/null || echo 0",
     //     "interval": 5,

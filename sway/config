@@ -18,24 +18,14 @@ set $term footclient -e tmux
 exec mako
 # Alt+X in T3 Code deletes the open thread (t3-altx binds it only while T3 is focused).
 exec ~/i/144126/dotfiles/bin/t3-altx
-exec_always ~/i/144126/dotfiles/bin/password-canary
-exec env PATH=/home/ed/.grok/bin:/home/ed/.local/bin:/home/ed/.cargo/bin:/usr/bin:/bin node /home/ed/i/zen/zen.ts
-exec env PATH=/home/ed/.local/bin:/home/ed/.cargo/bin:/usr/bin:/bin node /home/ed/i/zen/evac.ts
 exec wl-paste --watch cliphist store
-exec ~/.local/bin/spotify-keepalive.sh
 exec_always dbus-update-activation-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP QT_QPA_PLATFORM
 exec_always flock -n $XDG_RUNTIME_DIR/battery-notify.lock sh -c 'while :; do ~/.local/bin/battery-notify.sh; sleep 30; done'
-exec while :; do ~/.local/bin/headphone-autoswitch; sleep 2; done
 exec ~/i/me/rope/bin/run
-exec ~/.local/bin/lfm-server
 exec ~/.local/bin/chrome-1440fl
 exec ~/.local/bin/t3-code-ed
 bindsym $mod+n exec ~/i/me/rope/bin/rope
-exec_always /home/i/gemini_daemon/run.sh
 exec_always ~/.local/bin/sway-screen-rec-audio.sh
-exec swayidle -w timeout 144 ~/.local/bin/sway-blank
-# the Gemini daemon keeps the mic open, so it must not count as playing
-exec sway-audio-idle-inhibit --ignore-source-outputs Lavf60.16.101
 set $menu combined-menu
 
 bindsym $mod+Return exec bash -ic f
@@ -48,25 +38,11 @@ bindsym $mod+d exec $menu
 bindsym $mod+Shift+c reload
 bindsym $mod+Shift+e exec swaynag -t warning -m 'Exit sway?' -B 'Yes' 'swaymsg exit'
 
-# Moved from $mod+Shift+z, then from $mod+Shift+d (now used for always-on Gemini video)
+# Moved from $mod+Shift+z, then from $mod+Shift+d
 bindsym $mod+Shift+t exec ~/.config/sway/toggle-display.sh
 bindsym $mod+Shift+a exec flameshot gui
 bindsym $mod+Shift+v exec cliphist list | wmenu | cliphist decode | wl-copy
 bindsym $mod+Shift+r exec sh -c 'sway-mirror --stop 2>/dev/null; pkill -USR2 waybar 2>/dev/null'
-
-# Gemini Live: Super+Shift+z start/end session.
-bindsym --no-repeat $mod+Shift+z exec /home/i/gemini_daemon/always-on-audio.sh
-# Super+z: mute/unmute the live voice (pi first, else Gemini Live)
-bindsym --no-repeat $mod+z exec ~/.local/bin/mod-z
-# Super+Ctrl+c: pi voice call (pi-voice). Starts/ends a hands-free live conversation. Super+z mutes.
-bindsym --no-repeat $mod+Control+c exec ~/.local/bin/pi-voice toggle
-
-# Super+a sends a screenshot into the live session. Super+Ctrl+t starts screen frames.
-bindsym --no-repeat $mod+a exec /home/i/gemini_daemon/mod-a.sh
-bindsym --no-repeat $mod+Control+t exec /home/i/gemini_daemon/mod-q.sh
-
-# Super+Shift+d: same session with screen recording
-bindsym --no-repeat $mod+Shift+d exec /home/i/gemini_daemon/always-on-video.sh
 
 bindsym $mod+$left focus left
 bindsym $mod+$down focus down
@@ -154,9 +130,6 @@ bindsym Print exec flameshot gui
 bindsym $mod+Print exec flameshot full
 bindsym $mod+p exec flameshot full
 bindsym $mod+Shift+s exec grim -g "$(slurp)" - | wl-copy
-
-# Screen off and keyboard/mouse locked until Mod+Ctrl+A again. Also after 144s idle.
-bindsym $mod+Control+a exec ~/.local/bin/sway-blank
 
 # Clipboard history multi-paste: Mod+Ctrl+N copies last N items (chronological order) to clipboard
 # Mod+Ctrl+Shift+N copies last N items (reverse/newest-first) to clipboard

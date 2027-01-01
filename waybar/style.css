@@ -104,3 +104,29 @@ window#waybar {
 #custom-voice.busy {
     color: #ebcb8b;
 }
+
+#custom-subq.ok {
+    color: #a3be8c;
+}
+#custom-subq.warn {
+    color: #ebcb8b;
+}
+#custom-subq.crit {
+    color: #bf616a;
+}
+#custom-subq.err {
+    color: #7c7c7c;
+}
+
+#custom-agy.ok {
+    color: #88c0d0;
+}
+#custom-agy.warn {
+    color: #ebcb8b;
+}
+#custom-agy.crit {
+    color: #bf616a;
+}
+#custom-agy.err {
+    color: #7c7c7c;
+}
