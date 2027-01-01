@@ -20,6 +20,28 @@ echo "=== $(date -Is) restart scheduled through sway (delay ${delay}s) ==="
 sleep "$delay"
 cd /home/ed || exit 1
 
+t3_workspace() {
+    swaymsg -t get_tree | python3 -c '
+import json, sys
+
+tree = json.load(sys.stdin)
+
+def walk(node, workspace=None):
+    if node.get("type") == "workspace":
+        workspace = node.get("name")
+    if node.get("app_id") == "com.t3tools.T3Code":
+        print(workspace or "")
+        raise SystemExit(0)
+    for child in node.get("nodes", []) + node.get("floating_nodes", []):
+        walk(child, workspace)
+
+walk(tree)
+' 2>/dev/null | head -n1
+}
+
+workspace=$(t3_workspace)
+echo "T3 workspace before restart: ${workspace:-<none>}"
+
 old_pids=$(pgrep -f '^/tmp/\.mount_T3-Cod|^/home/ed/i/144126/t3code/release/T3-Code-[^ ]*\.AppImage$|^sh -c /home/ed/\.local/bin/t3-code-ed$' | tr '\n' ' ')
 echo "old pids: $old_pids"
 
@@ -58,10 +80,25 @@ echo "asking sway to launch $app at $(date -Is)"
 swaymsg exec -- /home/ed/.local/bin/t3-code-ed >/dev/null
 launch=$?
 
-sleep 3
+reopened=""
+for _ in $(seq 1 120); do
+    reopened=$(t3_workspace)
+    [ -n "$reopened" ] && break
+    sleep 0.25
+done
 main=$(pgrep -f '^/tmp/\.mount_T3-Cod[^ ]*/t3code$' | head -n1)
 if [ -n "$main" ]; then
-    echo "T3 reopened: main pid $main at $(date -Is)"
+    echo "T3 reopened: main pid $main at $(date -Is) (workspace ${reopened:-unknown})"
 else
     echo "T3 did not reopen at $(date -Is) (swaymsg exit $launch)"
+fi
+
+if [ -n "$workspace" ] && [ -n "$reopened" ] && [ "$reopened" != "$workspace" ]; then
+    echo "moving T3 from workspace $reopened back to $workspace"
+    if [[ "$workspace" =~ ^[0-9]+$ ]]; then
+        swaymsg "[app_id=\"com.t3tools.T3Code\"] move container to workspace number $workspace" >/dev/null
+    else
+        swaymsg "[app_id=\"com.t3tools.T3Code\"] move container to workspace \"$workspace\"" >/dev/null
+    fi
+    echo "T3 workspace after restart: $(t3_workspace)"
 fi
